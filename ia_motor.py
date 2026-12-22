@@ -74,6 +74,56 @@ def pool(c):
     return 'codex:' + str(Path(home).expanduser().resolve())
 
 
+# Soltura automática (Nei, 22/12/2026): a cota pode voltar ANTES do horário da recusa. Mesma regra do
+# openpcbotv3 (src/fila/cota.ts); mudou aqui, mudar lá e nas outras cópias.
+SOLTAR_ABAIXO_PCT = 90        # todo limite medido precisa estar abaixo disto
+MEDICAO_MAX_S = 1800          # medição mais velha que isto não vale
+SOLTAR_INTERVALO_S = 3600     # 1 h desde a última recusa ou soltura da conta (freio contra laço de recusas)
+
+SOLTURAS = 'CREATE TABLE IF NOT EXISTS solturas (pool TEXT PRIMARY KEY, em REAL)'
+
+
+def uso_medido(chave, agora=None):
+    """Maior uso (%) da conta do Claude, do cache da linha de status; None se ausente, velho ou ilegível."""
+    if not chave.startswith('claude:'):
+        return None
+    pasta = Path(os.path.abspath(chave[len('claude:'):]))
+    sufixo = '' if pasta == Path.home()/'.claude' else '_' + pasta.name
+    arq = Path(os.environ.get('INEMA_COTA_USO_DIR') or '/tmp')/f'cc_limits_{os.getuid()}{sufixo}.json'
+    try:
+        if (agora or time.time()) - arq.stat().st_mtime > MEDICAO_MAX_S:
+            return None
+        return max(float(l['percent']) for l in json.loads(arq.read_text())['limits'])
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return None
+
+
+def cota_soltar(c, ate):
+    """Solta a trava com prazo `ate` se o uso medido mostra folga. Sem medição recente (nenhum terminal aberto
+    na conta), a própria chamada serve de sonda: se for recusada, a trava volta. Só 1 h depois da última recusa ou soltura.
+    Só Claude; bloqueio manual e trava curta (429) nunca."""
+    agora, chave = time.time(), pool(c)
+    if not chave.startswith('claude:') or ate - agora <= LIMITE_CURTO_S:
+        return False
+    uso = uso_medido(chave, agora)
+    if uso is not None and uso >= SOLTAR_ABAIXO_PCT:
+        return False
+    try:
+        with _db() as db:
+            db.execute(SOLTURAS)
+            db.commit()
+            db.execute('BEGIN IMMEDIATE')
+            ultima = db.execute('SELECT em FROM solturas WHERE pool=?', (chave,)).fetchone()
+            if ultima and agora - ultima[0] < SOLTAR_INTERVALO_S:
+                return False
+            if not db.execute('UPDATE pools SET until=0 WHERE pool=? AND until=? AND blocked=0', (chave, ate)).rowcount:
+                return False
+            db.execute('INSERT OR REPLACE INTO solturas(pool, em) VALUES (?, ?)', (chave, agora))
+        return True
+    except Exception:
+        return False
+
+
 def cota_conferir(c):
     """Antes de abrir o programa: conta bloqueada levanta CotaEsgotada na hora. Falha do banco não impede a chamada."""
     try:
@@ -83,7 +133,7 @@ def cota_conferir(c):
         return
     if linha and linha[0]:
         raise CotaEsgotada(c['motor'], manual=True)
-    if linha and linha[1] > time.time():
+    if linha and linha[1] > time.time() and not cota_soltar(c, linha[1]):
         raise CotaEsgotada(c['motor'], linha[1])
 
 
@@ -92,6 +142,9 @@ def cota_registrar(c, ate):
         with _db() as db:
             db.execute('INSERT INTO pools(pool, until) VALUES (?, ?) ON CONFLICT(pool) DO UPDATE SET until=MAX(pools.until, excluded.until)',
                        (pool(c), ate))
+            if ate - time.time() > LIMITE_CURTO_S:     # recusa longa: a soltura automática só tenta daqui a 1 h
+                db.execute(SOLTURAS)
+                db.execute('INSERT OR REPLACE INTO solturas(pool, em) VALUES (?, ?)', (pool(c), time.time()))
     except Exception:
         pass
 
