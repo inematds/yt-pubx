@@ -358,13 +358,27 @@ def arte_codex(cena, work, modelo):
     return png
 
 
-def arte_reserva(cena, cfg):
+def reserva_imagem():
+    """INEMA_IMAGEM_RESERVA (ambiente ou modelos.env): 'motor:modelo' ou vazio. Vazio = o Codex falhou, para e avisa.
+    A segunda opção só existe se estiver definida (Nei, 22/12/2026)."""
+    nome = 'INEMA_IMAGEM_RESERVA'
+    if nome in os.environ:
+        return os.environ[nome].strip()
+    arq = os.environ.get('INEMA_MODELOS_ENV') or os.path.expanduser('~/.config/inema/modelos.env')
+    try:
+        with open(arq, encoding='utf-8') as f:
+            return next((l.split('=', 1)[1].strip() for l in f if l.startswith(nome + '=')), '')
+    except OSError:
+        return ''
+
+
+def arte_reserva(cena, cfg, modelo=''):
     """Servidor de imagem local opcional: POST {model, prompt, width, height} → {"image": base64}."""
     import requests
     rs = cfg.get('imagem_reserva') or {}
     if not rs.get('url'):
         raise RuntimeError('imagem_reserva não configurada')
-    r = requests.post(rs['url'], json={'model': rs.get('modelo', ''), 'prompt': cena + ', no text',
+    r = requests.post(rs['url'], json={'model': modelo or rs.get('modelo', ''), 'prompt': cena + ', no text',
                                        'width': 1024, 'height': 576}, timeout=1800)
     r.raise_for_status()
     return io.BytesIO(base64.b64decode(r.json()['image']))
@@ -452,9 +466,14 @@ def gerar_thumb(c, cfg, frase, cena, work, arte=None):
             fonte = arte_codex(cena, work, modelo)
             log('Thumb: arte = Codex image_gen')
         except Exception as e:
-            log(f'Thumb: Codex falhou ({e}); tentando a reserva')
-            fonte = arte_reserva(cena, cfg)
-            log('Thumb: arte = imagem_reserva')
+            motor, _, mod = reserva_imagem().partition(':')
+            if not motor:
+                raise RuntimeError(f'capa: o Codex falhou ({e}) e não há reserva definida em INEMA_IMAGEM_RESERVA') from e
+            if motor != 'inemaimg':
+                raise RuntimeError(f'capa: o Codex falhou ({e}); reserva desconhecida: {motor} (use inemaimg:<modelo>)') from e
+            log(f'Thumb: Codex falhou ({e}); usando a reserva definida: {motor} {mod}')
+            fonte = arte_reserva(cena, cfg, mod)
+            log('Thumb: arte = reserva')
     from PIL import Image
     Image.open(fonte).convert('RGB').save(os.path.join(work, 'thumb_arte.png'))
     return compor_thumb(os.path.join(work, 'thumb_arte.png'), frase, c.get('thumb', {}),

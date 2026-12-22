@@ -32,8 +32,8 @@ etapas:
   metadados:
     tipo: assinatura
     motor: codex
-    modelo: gpt-6.1-sol
-    esforco: medium
+    modelo: EXECUTOR   # nível do modelos.env (INEMA_CODEX_EXECUTOR)
+    esforco: EXECUTOR
     capacidade: texto
     timeout: 900
     max_tokens: 12000
@@ -41,8 +41,8 @@ etapas:
   capa:
     tipo: assinatura
     motor: codex
-    modelo: gpt-6.1-sol
-    esforco: medium
+    modelo: IMAGEM     # INEMA_CODEX_IMAGEM do modelos.env
+    esforco: EXECUTOR
     capacidade: imagem
     timeout: 900
     max_tokens: 12000

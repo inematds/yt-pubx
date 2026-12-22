@@ -158,6 +158,14 @@ def resolver_niveis(d):
     etapas = d.get('etapas') if isinstance(d, dict) else None
     for e in (etapas or {}).values():
         for c in (e, e.get('alternativa') if isinstance(e, dict) else None):
+            if isinstance(c, dict) and c.get('modelo') == 'IMAGEM':   # quem cria imagem tem variável própria: INEMA_CODEX_IMAGEM
+                env = env if env is not None else _modelos_env()
+                if c.get('motor') != 'codex' or not env.get('INEMA_CODEX_IMAGEM'):
+                    raise ValueError('modelo IMAGEM exige motor codex e INEMA_CODEX_IMAGEM no modelos.env')
+                c['modelo'] = env['INEMA_CODEX_IMAGEM']
+                if c.get('esforco') in (None, 'IMAGEM', 'EXECUTOR'):
+                    c['esforco'] = env.get('INEMA_CODEX_EXECUTOR_EFFORT') or 'medium'
+                continue
             if not isinstance(c, dict) or c.get('modelo') not in NIVEIS:
                 continue
             env = env if env is not None else _modelos_env()
