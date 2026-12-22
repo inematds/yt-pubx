@@ -39,6 +39,11 @@ class Reserva(unittest.TestCase):
         e, r = self.gera('INEMA_IMAGEM_RESERVA=inemaimg:flux2-klein')
         self.assertIsInstance(e, ZeroDivisionError); self.assertEqual(r.call_args.args[2], 'flux2-klein')
 
+    def test_agnes_pelo_inema_imagem(self):
+        with patch.object(m, 'arte_agnes', side_effect=KeyError) as a:
+            e, r = self.gera('INEMA_IMAGEM_RESERVA=agnes:agnes-image-2.1-flash')
+        self.assertIsInstance(e, KeyError); self.assertEqual(a.call_args.args[2], 'agnes-image-2.1-flash'); r.assert_not_called()
+
     def test_motor_desconhecido(self):
         e, r = self.gera('INEMA_IMAGEM_RESERVA=outro:x'); self.assertIn('desconhecida', str(e)); r.assert_not_called()
 

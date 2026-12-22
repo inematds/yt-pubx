@@ -372,6 +372,17 @@ def reserva_imagem():
         return ''
 
 
+def arte_agnes(cena, work, modelo=''):
+    """Reserva agnes: API externa, US$ 0. Usa o inema-imagem da máquina (pede em inglês e baixa na hora)."""
+    cmd = os.environ.get('INEMA_IMAGEM_CMD') or os.path.expanduser('~/projetos/wifi/scripts/inema-imagem')
+    out = os.path.join(work, 'arte-reserva.png')
+    r = subprocess.run([cmd, '-o', out, '--formato', '16x9'], input=cena, capture_output=True, text=True, timeout=2400,
+                       env={**os.environ, 'INEMA_IMAGEM_RESERVA': f'agnes:{modelo}' if modelo else 'agnes'})
+    if r.returncode:
+        raise RuntimeError((r.stderr or r.stdout).strip()[-300:])
+    return out
+
+
 def arte_reserva(cena, cfg, modelo=''):
     """Servidor de imagem local opcional: POST {model, prompt, width, height} → {"image": base64}."""
     import requests
@@ -469,10 +480,10 @@ def gerar_thumb(c, cfg, frase, cena, work, arte=None):
             motor, _, mod = reserva_imagem().partition(':')
             if not motor:
                 raise RuntimeError(f'capa: o Codex falhou ({e}) e não há reserva definida em INEMA_IMAGEM_RESERVA') from e
-            if motor != 'inemaimg':
-                raise RuntimeError(f'capa: o Codex falhou ({e}); reserva desconhecida: {motor} (use inemaimg:<modelo>)') from e
+            if motor not in ('inemaimg', 'agnes'):
+                raise RuntimeError(f'capa: o Codex falhou ({e}); reserva desconhecida: {motor} (use inemaimg:<modelo> ou agnes:<modelo>)') from e
             log(f'Thumb: Codex falhou ({e}); usando a reserva definida: {motor} {mod}')
-            fonte = arte_reserva(cena, cfg, mod)
+            fonte = arte_agnes(cena, work, mod) if motor == 'agnes' else arte_reserva(cena, cfg, mod)
             log('Thumb: arte = reserva')
     from PIL import Image
     Image.open(fonte).convert('RGB').save(os.path.join(work, 'thumb_arte.png'))
