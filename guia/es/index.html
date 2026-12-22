@@ -99,6 +99,11 @@
   .phase .d span{color:var(--mut);font-size:.92rem}
   footer{padding:46px 0;text-align:center;color:var(--mut);font-size:.9rem}
   .pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:.3em .8em;font-size:.78rem;color:var(--mut);margin:0 4px}
+  /* mapa "O que gasta IA" (#custos): no celular cada etapa vira um bloco */
+  #custos .tw{overflow-x:auto;border:1px solid var(--line);border-radius:14px} #custos table{width:100%;border-collapse:collapse;font-size:.92rem}
+  #custos th,#custos td{padding:11px 14px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top} #custos tr:last-child td{border-bottom:none}
+  #custos th{font-family:Sora;font-size:.8rem;letter-spacing:.06em;text-transform:uppercase;color:var(--amb);background:var(--bg2)} #custos code{overflow-wrap:anywhere}
+  @media(max-width:540px){#custos tr:first-child{display:none} #custos tr{display:block;padding:12px 14px;border-bottom:1px solid var(--line)} #custos tr:last-child{border-bottom:none} #custos td{display:block;padding:1px 0;border:0} #custos td:first-child{font-family:Sora;font-weight:700}}
 </style>
 </head>
 <body>
@@ -176,6 +181,32 @@
     <div class="card"><h3>Envío</h3><p>Subida reanudable en bloques de 16 MB con reintentos. Público, no listado, privado o programado con <code>--agendar</code>.</p></div>
     <div class="card"><h3>Registro</h3><p>Cada envío genera una carpeta con <code>plano.json</code>, la miniatura y el arte, y una línea en <code>historico.jsonl</code>.</p></div>
   </div>
+</div></section>
+
+<section id="custos"><div class="wrap">
+  <span class="chip">Qué consume cuota de IA</span>
+  <h2>Dónde se usa IA, dónde basta un programa y dónde se usa una API</h2>
+  <p class="sub">Con la configuración predeterminada, publicar un video no genera cargos de IA por cada solicitud. Los textos y el diseño de la portada se generan con la suscripción a Codex. La portada se arma en tu computadora y el video se sube mediante la API de YouTube.</p>
+  <div class="grid g3">
+    <div class="card"><h3>🧠 IA por suscripción</h3><p>Escribe el título, la descripción y las etiquetas, crea el diseño de la portada y traduce los textos a otro idioma. Consume parte de la cuota de uso incluida en tu plan.</p></div>
+    <div class="card"><h3>⚙️ Programa en tu computadora</h3><p>Descarga el video, mide su duración, bloquea los duplicados, arma la portada con la marca del canal y guarda el plan para que lo revises. Usa solo tu computadora, sin consumir cuota.</p></div>
+    <div class="card"><h3>🔌 API de servicio</h3><p>La API de YouTube recibe el video, la portada y los subtítulos. Las API de pago para modelos de texto son opcionales y vienen desactivadas.</p></div>
+  </div>
+  <div class="tw" style="margin-top:26px"><table>
+    <tr><th>Etapa</th><th>Quién la realiza</th><th>Qué consume</th><th>Dónde se cambia el modelo</th></tr>
+    <tr><td>Autorizar el canal (una sola vez)</td><td>🔌 API de Google</td><td class="mut">nada de IA</td><td>no usa modelo</td></tr>
+    <tr><td>Recibir el video, medir su duración y bloquear duplicados</td><td>⚙️ Programa</td><td class="mut">tiempo de procesamiento y conexión a internet si pasas un enlace</td><td>no usa modelo</td></tr>
+    <tr><td>Título, descripción, etiquetas, frase y escena de la portada</td><td>🧠 Codex</td><td class="mut">cuota de la suscripción. Si ya proporcionas los textos y la portada o usas <code>--plano</code>, no consume cuota</td><td><code>modelo</code> de la etapa <code>metadados</code>, en <code>ia.yaml</code></td></tr>
+    <tr><td>Textos mediante una API de pago (opcional, desactivada)</td><td>🔌 API de Anthropic, OpenAI u OpenRouter</td><td class="mut">se cobra por uso. Solo se ejecuta si cambias el <code>tipo</code> de la etapa a <code>api</code> y autorizas su uso</td><td><code>modelo</code> de la etapa <code>metadados</code>, en <code>ia.yaml</code></td></tr>
+    <tr><td>Traducción de los textos (solo en canales de otro idioma)</td><td>🧠 Codex o Claude, mediante el traductor central</td><td class="mut">cuota de la suscripción</td><td><code>INEMA_TRADUCAO_MOTOR</code> y <code>INEMA_TRADUCAO_MODELO</code></td></tr>
+    <tr><td>Diseño de la portada</td><td>🧠 Codex</td><td class="mut">cuota de la suscripción. No consume cuota si el video es vertical y dura hasta 3 minutos, porque se publica sin portada, o si ya tienes el diseño listo</td><td><code>modelo</code> de la etapa <code>capa</code>, en <code>ia.yaml</code></td></tr>
+    <tr><td>Diseño alternativo si Codex falla (opcional)</td><td>⚙️ Servidor de imágenes en tu computadora</td><td class="mut">usa tu tarjeta gráfica si el servidor es local. Solo funciona si configuras la dirección</td><td><code>imagem_reserva.modelo</code>, en <code>config.json</code></td></tr>
+    <tr><td>Armado de la portada con la frase, la marca y los colores</td><td>⚙️ Programa</td><td class="mut">tiempo de procesamiento</td><td>no usa modelo</td></tr>
+    <tr><td>Revisión antes de subir el video (<code>--dry-run</code>)</td><td>⚙️ El programa prepara todo y tú lo revisas</td><td class="mut">la revisión no consume cuota. La cuota se usa antes, al crear los textos y el diseño. Si publicas con <code>--plano</code>, se reutiliza todo. Si publicas sin esa opción, se vuelve a generar todo y se consume cuota otra vez</td><td>no usa modelo</td></tr>
+    <tr><td>Subida del video, la portada y los subtítulos</td><td>🔌 API de YouTube</td><td class="mut">nada de IA. Se usa parte del límite diario de la API</td><td>no usa modelo</td></tr>
+    <tr><td>Instagram y TikTok después de YouTube (opcional)</td><td>🔌 Metricool, mediante una herramienta de publicación aparte</td><td class="mut">con la configuración predeterminada se usa tu cuenta de Metricool, sin consumir cuota de IA</td><td>no usa modelo con la configuración predeterminada</td></tr>
+  </table></div>
+  <p class="mut" style="margin-top:16px">Las etapas <code>metadados</code> y <code>capa</code> se configuran en <code>~/.config/yt-pubx/ia.yaml</code>, donde ya viene indicado el modelo. Si ese archivo no existe, se usa el <code>ia.exemplo.yaml</code> del proyecto. Con la configuración predeterminada, cambiar el archivo central no modifica esas dos etapas. El campo también acepta un nivel como <code>EXECUTOR</code>. Con Codex, ese nivel toma su valor de <code>INEMA_CODEX_EXECUTOR</code>. Los nombres que empiezan con <code>INEMA_</code> están en el archivo central <code>~/.config/inema/modelos.env</code>, y <code>imagem_reserva</code> está en <code>~/.config/yt-pubx/config.json</code>. El único modelo fijo en el código es el de respaldo del traductor central. Se usa cuando <code>INEMA_TRADUCAO_MODELO</code> está vacío o el modelo indicado no es compatible con el motor.</p>
 </div></section>
 
 <section id="pre"><div class="wrap">

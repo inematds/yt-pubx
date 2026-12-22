@@ -99,6 +99,11 @@
   .phase .d span{color:var(--mut);font-size:.92rem}
   footer{padding:46px 0;text-align:center;color:var(--mut);font-size:.9rem}
   .pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:.3em .8em;font-size:.78rem;color:var(--mut);margin:0 4px}
+  /* mapa "O que gasta IA" (#custos): no celular cada etapa vira um bloco */
+  #custos .tw{overflow-x:auto;border:1px solid var(--line);border-radius:14px} #custos table{width:100%;border-collapse:collapse;font-size:.92rem}
+  #custos th,#custos td{padding:11px 14px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top} #custos tr:last-child td{border-bottom:none}
+  #custos th{font-family:Sora;font-size:.8rem;letter-spacing:.06em;text-transform:uppercase;color:var(--amb);background:var(--bg2)} #custos code{overflow-wrap:anywhere}
+  @media(max-width:540px){#custos tr:first-child{display:none} #custos tr{display:block;padding:12px 14px;border-bottom:1px solid var(--line)} #custos tr:last-child{border-bottom:none} #custos td{display:block;padding:1px 0;border:0} #custos td:first-child{font-family:Sora;font-weight:700}}
 </style>
 </head>
 <body>
@@ -176,6 +181,32 @@
     <div class="card"><h3>Envio</h3><p>Upload retomável em blocos de 16 MB com novas tentativas. Público, não listado, privado ou agendado com <code>--agendar</code>.</p></div>
     <div class="card"><h3>Registro</h3><p>Cada envio gera uma pasta com <code>plano.json</code>, a thumb e a arte, e uma linha em <code>historico.jsonl</code>.</p></div>
   </div>
+</div></section>
+
+<section id="custos"><div class="wrap">
+  <span class="chip">O que gasta IA</span>
+  <h2>Onde entra IA, onde é só programa e onde tem API</h2>
+  <p class="sub">Na configuração padrão, publicar um vídeo não gera cobrança de IA por chamada: os textos e a arte da capa saem pela assinatura do Codex. A montagem da capa roda na sua máquina, e o envio usa a API do YouTube.</p>
+  <div class="grid g3">
+    <div class="card"><h3>🧠 IA por assinatura</h3><p>Escreve título, descrição e tags, desenha a arte da capa e traduz para outro idioma. Gasta a cota, o limite de uso que já vem no seu plano.</p></div>
+    <div class="card"><h3>⚙️ Programa na sua máquina</h3><p>Baixa e mede o vídeo, barra repetido, monta a capa com a marca do canal e guarda o plano para você conferir. Não gasta cota: usa só o seu computador.</p></div>
+    <div class="card"><h3>🔌 API de serviço</h3><p>A API do YouTube recebe o vídeo, a capa e a legenda. As APIs pagas de modelo de texto existem como opção e vêm desligadas.</p></div>
+  </div>
+  <div class="tw" style="margin-top:26px"><table>
+    <tr><th>Etapa</th><th>Quem faz</th><th>O que gasta</th><th>Onde se troca o modelo</th></tr>
+    <tr><td>Autorizar o canal (uma vez)</td><td>🔌 API do Google</td><td class="mut">nada de IA</td><td>não usa modelo</td></tr>
+    <tr><td>Receber, medir e barrar vídeo repetido</td><td>⚙️ Programa</td><td class="mut">internet, se for link, e tempo de máquina</td><td>não usa modelo</td></tr>
+    <tr><td>Título, descrição, tags, frase e cena da capa</td><td>🧠 Codex</td><td class="mut">cota da assinatura; nada se você já passar os textos e a capa, ou usar <code>--plano</code></td><td><code>modelo</code> da etapa <code>metadados</code>, no <code>ia.yaml</code></td></tr>
+    <tr><td>Textos por API paga (opcional, desligado)</td><td>🔌 API da Anthropic, da OpenAI ou do OpenRouter</td><td class="mut">dinheiro: é paga por uso; só roda se você mudar o <code>tipo</code> da etapa para <code>api</code> e autorizar</td><td><code>modelo</code> da etapa <code>metadados</code>, no <code>ia.yaml</code></td></tr>
+    <tr><td>Tradução dos textos (só em canal de outro idioma)</td><td>🧠 Codex ou Claude, pelo tradutor central</td><td class="mut">cota da assinatura</td><td><code>INEMA_TRADUCAO_MOTOR</code> e <code>INEMA_TRADUCAO_MODELO</code></td></tr>
+    <tr><td>Arte da capa</td><td>🧠 Codex</td><td class="mut">cota da assinatura; nada em vídeo em pé de até 3 minutos, que sai sem capa, ou com arte pronta</td><td><code>modelo</code> da etapa <code>capa</code>, no <code>ia.yaml</code></td></tr>
+    <tr><td>Arte reserva, se o Codex falhar (opcional)</td><td>⚙️ Servidor de imagem na sua máquina</td><td class="mut">sua placa de vídeo, se o servidor for local; só funciona se você configurar o endereço</td><td><code>imagem_reserva.modelo</code>, no <code>config.json</code></td></tr>
+    <tr><td>Montagem da capa com frase, marca e cores</td><td>⚙️ Programa</td><td class="mut">tempo de máquina</td><td>não usa modelo</td></tr>
+    <tr><td>Conferência antes de enviar (<code>--dry-run</code>)</td><td>⚙️ Programa, e você olha</td><td class="mut">a conferência em si, nada; a cota sai antes, nos textos e na arte. Publicar com <code>--plano</code> reaproveita tudo; sem ele, gera e gasta de novo</td><td>não usa modelo</td></tr>
+    <tr><td>Envio do vídeo, da capa e da legenda</td><td>🔌 API do YouTube</td><td class="mut">nada de IA; usa o limite diário da API</td><td>não usa modelo</td></tr>
+    <tr><td>Instagram e TikTok depois do YouTube (opcional)</td><td>🔌 Metricool, por um publicador à parte</td><td class="mut">nada de IA no caminho padrão; usa a sua conta do Metricool</td><td>não usa modelo no caminho padrão</td></tr>
+  </table></div>
+  <p class="mut" style="margin-top:16px">As etapas <code>metadados</code> e <code>capa</code> ficam no <code>~/.config/yt-pubx/ia.yaml</code> (sem ele, vale o <code>ia.exemplo.yaml</code> do projeto), com o modelo já escrito. Do jeito que vem, mudar o arquivo central não muda essas duas etapas. O campo também aceita um nível, como <code>EXECUTOR</code>, que no Codex lê <code>INEMA_CODEX_EXECUTOR</code>. Os nomes que começam com <code>INEMA_</code> ficam no arquivo central <code>~/.config/inema/modelos.env</code>, e <code>imagem_reserva</code> fica no <code>~/.config/yt-pubx/config.json</code>. Fixo no código, só o modelo reserva do tradutor central, usado quando <code>INEMA_TRADUCAO_MODELO</code> está vazio ou não combina com o motor.</p>
 </div></section>
 
 <section id="pre"><div class="wrap">

@@ -99,6 +99,11 @@
   .phase .d span{color:var(--mut);font-size:.92rem}
   footer{padding:46px 0;text-align:center;color:var(--mut);font-size:.9rem}
   .pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:.3em .8em;font-size:.78rem;color:var(--mut);margin:0 4px}
+  /* mapa "O que gasta IA" (#custos): no celular cada etapa vira um bloco */
+  #custos .tw{overflow-x:auto;border:1px solid var(--line);border-radius:14px} #custos table{width:100%;border-collapse:collapse;font-size:.92rem}
+  #custos th,#custos td{padding:11px 14px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top} #custos tr:last-child td{border-bottom:none}
+  #custos th{font-family:Sora;font-size:.8rem;letter-spacing:.06em;text-transform:uppercase;color:var(--amb);background:var(--bg2)} #custos code{overflow-wrap:anywhere}
+  @media(max-width:540px){#custos tr:first-child{display:none} #custos tr{display:block;padding:12px 14px;border-bottom:1px solid var(--line)} #custos tr:last-child{border-bottom:none} #custos td{display:block;padding:1px 0;border:0} #custos td:first-child{font-family:Sora;font-weight:700}}
 </style>
 </head>
 <body>
@@ -176,6 +181,32 @@
     <div class="card"><h3>Upload</h3><p>Resumable upload in 16 MB chunks with retries. Public, unlisted, private or scheduled with <code>--agendar</code>.</p></div>
     <div class="card"><h3>Record</h3><p>Each upload creates a folder with <code>plano.json</code>, the thumbnail and the art, plus a line in <code>historico.jsonl</code>.</p></div>
   </div>
+</div></section>
+
+<section id="custos"><div class="wrap">
+  <span class="chip">What uses your AI quota</span>
+  <h2>Where AI, local software, and APIs come in</h2>
+  <p class="sub">With the default settings, you pay no per-request AI fees to publish a video. Your Codex subscription covers the text and cover art. Your computer assembles the cover, and the YouTube API handles the upload.</p>
+  <div class="grid g3">
+    <div class="card"><h3>🧠 AI through your subscription</h3><p>Writes the title, description, and tags, creates the cover art, and translates the text into another language. It uses your quota, the usage limit included in your plan.</p></div>
+    <div class="card"><h3>⚙️ Software on your computer</h3><p>Downloads the video, checks its length and dimensions, blocks duplicates, assembles the cover with your channel branding, and saves the plan for you to review. It runs on your computer without using your quota.</p></div>
+    <div class="card"><h3>🔌 Service APIs</h3><p>The YouTube API receives the video, cover, and captions. Paid APIs for text models are optional and off by default.</p></div>
+  </div>
+  <div class="tw" style="margin-top:26px"><table>
+    <tr><th>Step</th><th>Who handles it</th><th>What it uses</th><th>Where to change the model</th></tr>
+    <tr><td>Authorize the channel (one time)</td><td>🔌 Google API</td><td class="mut">no AI usage</td><td>no model used</td></tr>
+    <tr><td>Receive the video, check its length and dimensions, and block duplicates</td><td>⚙️ Software</td><td class="mut">computer time, plus an internet connection if you provide a link</td><td>no model used</td></tr>
+    <tr><td>Title, description, tags, cover text, and cover scene</td><td>🧠 Codex</td><td class="mut">subscription quota. This step uses no quota if you supply the text and cover or use <code>--plano</code></td><td><code>modelo</code> for the <code>metadados</code> step in <code>ia.yaml</code></td></tr>
+    <tr><td>Text through a paid API (optional, off by default)</td><td>🔌 Anthropic, OpenAI, or OpenRouter API</td><td class="mut">pay-per-use fees. This runs only if you set the step’s <code>tipo</code> to <code>api</code> and authorize its use</td><td><code>modelo</code> for the <code>metadados</code> step in <code>ia.yaml</code></td></tr>
+    <tr><td>Translate the text (only for channels in another language)</td><td>🧠 Codex or Claude through the central translation tool</td><td class="mut">subscription quota</td><td><code>INEMA_TRADUCAO_MOTOR</code> and <code>INEMA_TRADUCAO_MODELO</code></td></tr>
+    <tr><td>Cover art</td><td>🧠 Codex</td><td class="mut">subscription quota. Vertical videos up to 3 minutes go out without a cover and use no quota for cover art. Supplying ready-made art also uses no quota for this step</td><td><code>modelo</code> for the <code>capa</code> step in <code>ia.yaml</code></td></tr>
+    <tr><td>Fallback cover art if Codex fails (optional)</td><td>⚙️ Image server on your computer</td><td class="mut">your GPU if the server runs locally. This works only if you configure the server address</td><td><code>imagem_reserva.modelo</code> in <code>config.json</code></td></tr>
+    <tr><td>Assemble the cover with text, branding, and colors</td><td>⚙️ Software</td><td class="mut">computer time</td><td>no model used</td></tr>
+    <tr><td>Review before uploading (<code>--dry-run</code>)</td><td>⚙️ The software prepares it for you to review</td><td class="mut">the review itself uses no quota. The text and art use quota earlier. Publishing with <code>--plano</code> reuses everything. Without it, the software generates the text and art again and uses more quota</td><td>no model used</td></tr>
+    <tr><td>Upload the video, cover, and captions</td><td>🔌 YouTube API</td><td class="mut">uses the API’s daily limit, with no AI usage</td><td>no model used</td></tr>
+    <tr><td>Publish to Instagram and TikTok after YouTube (optional)</td><td>🔌 Metricool through a separate publishing tool</td><td class="mut">uses your Metricool account, with no AI usage in the default workflow</td><td>no model used in the default workflow</td></tr>
+  </table></div>
+  <p class="mut" style="margin-top:16px">The <code>metadados</code> and <code>capa</code> steps are configured in <code>~/.config/yt-pubx/ia.yaml</code>, with a model already specified for each step. If that file is missing, the project uses <code>ia.exemplo.yaml</code>. With the default settings, editing the central configuration file has no effect on these two steps. The model field also accepts a level such as <code>EXECUTOR</code>, which uses the value of <code>INEMA_CODEX_EXECUTOR</code> for Codex. Settings that start with <code>INEMA_</code> are in the central configuration file <code>~/.config/inema/modelos.env</code>. The <code>imagem_reserva</code> setting is in <code>~/.config/yt-pubx/config.json</code>. The only model hard-coded into the software is the central translation tool’s fallback model. The tool uses it when <code>INEMA_TRADUCAO_MODELO</code> is blank or incompatible with the selected engine.</p>
 </div></section>
 
 <section id="pre"><div class="wrap">
