@@ -142,8 +142,14 @@ NIVEIS = ('SUPER', 'TOPO', 'EXECUTOR', 'MENOR')
 PREFIXO_NIVEL = {'codex': 'CODEX', 'claude': 'CLAUDE', 'anthropic': 'CLAUDE', 'openrouter': 'OPENROUTER'}
 
 
+# Fora do ecossistema INEMA não há modelos.env: o ia.exemplo.yaml continua funcionando com estes valores.
+SEM_CENTRAL = {'INEMA_CODEX_EXECUTOR': 'gpt-6.2-sol', 'INEMA_CODEX_EXECUTOR_EFFORT': 'medium', 'INEMA_CODEX_IMAGEM': 'gpt-6.3-astra'}
+
+
 def _modelos_env():
     p = Path(os.environ.get('INEMA_MODELOS_ENV', Path.home()/'.config/inema/modelos.env')).expanduser()
+    if not p.exists():
+        return dict(SEM_CENTRAL)
     v = {}
     for linha in p.read_text().splitlines():
         linha = linha.strip()

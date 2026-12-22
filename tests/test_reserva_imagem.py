@@ -49,6 +49,11 @@ class Reserva(unittest.TestCase):
         self.assertEqual((e['metadados']['modelo'], e['metadados']['esforco'], e['capa']['modelo'], e['capa']['esforco']),
                          ('gpt-exec', 'low', 'gpt-img', 'low'))
 
+    def test_instalacao_nova_sem_modelos_env(self):
+        with patch.dict(os.environ, {'INEMA_MODELOS_ENV': str(self.env.with_name('nao-existe'))}):
+            e = ia_motor.carregar(RAIZ / 'ia.exemplo.yaml')['etapas']
+        self.assertTrue(e['metadados']['modelo'].startswith('gpt-') and e['capa']['modelo'].startswith('gpt-'))
+
 
 if __name__ == '__main__':
     unittest.main()
