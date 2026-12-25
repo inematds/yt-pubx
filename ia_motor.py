@@ -324,7 +324,8 @@ def comando(c, ferramentas='', agente=False, saida=None):
                 cmd += ['--permission-mode', 'bypassPermissions']
         else:
             # Texto/visão só lê os arquivos/imagens; não executa comandos nem publica.
-            cmd += ['--tools', 'Read', '--allowedTools', 'Read']
+            # Sem conectores, skills nem CLAUDE.md: o pedido já traz tudo (medido em 25/12/2026: 356 mil → 4 mil tokens por texto).
+            cmd += ['--tools', 'Read', '--allowedTools', 'Read', '--strict-mcp-config', '--setting-sources', '', '--disable-slash-commands']
         return cmd
     cmd = [str(Path.home()/'.npm-global/bin/codex'), 'exec', '--skip-git-repo-check',
            '-m', c['modelo'], '-c', 'model_reasoning_effort=' + json.dumps(c['esforco']),
