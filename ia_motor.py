@@ -309,10 +309,28 @@ def ambiente(c=None):
     return env
 
 
+def herdar_usuario(c):
+    """Texto/visão roda sem as configurações do usuário (conectores, plugins, CLAUDE.md); daqui só voltam
+    os bloqueios de leitura, a telemetria e a troca de modelo em recusa. Sem o settings.json, valem os bloqueios fixos."""
+    negar, env, troca = ['Read(~/.ssh/**)', 'Read(~/.aws/credentials)'], {}, True
+    try:
+        pasta = Path(c.get('claude_dir') or os.environ.get('CLAUDE_CONFIG_DIR') or Path.home()/'.claude').expanduser()
+        s = json.loads((pasta/'settings.json').read_text())
+        negar += [r for r in s.get('permissions', {}).get('deny', []) if r not in negar]
+        env = {k: v for k, v in s.get('env', {}).items() if k.startswith('OTEL_') or k == 'CLAUDE_CODE_ENABLE_TELEMETRY'}
+        troca = bool(s.get('switchModelsOnFlag', True))
+    except (OSError, ValueError, AttributeError, TypeError):
+        pass
+    return {'permissions': {'deny': negar}, 'env': env, 'switchModelsOnFlag': troca}
+
+
 def comando(c, ferramentas='', agente=False, saida=None):
     if c['motor'] == 'claude':
         settings = {'model': c['modelo'], 'effortLevel': c['esforco'],
                     'advisorModel': None, 'switchModelsOnFlag': False, 'modelSettings': {c['modelo']: {'effortLevel': c['esforco']}}}
+        if not agente:
+            settings.pop('advisorModel')  # valor nulo faz o CLI descartar o --settings inteiro, sem aviso (25/12/2026)
+            settings.update(herdar_usuario(c))
         cmd = [str(Path.home()/'.local/bin/claude'), '-p', '--model', c['modelo'],
                '--effort', c['esforco'], '--settings', json.dumps(settings), '--output-format', 'json',
                '--no-session-persistence']  # chamadas automáticas não acumulam sessões no disco (lote-135, 4,9 GB)
